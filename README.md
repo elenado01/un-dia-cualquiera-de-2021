@@ -59,7 +59,7 @@ El Worker responde con un error y no entrega fotos mientras falte su configuraci
 Los bindings `PHOTOS` (R2) y `LOGIN_LIMITER` se crean mediante la configuración.
 
 Guarda la URL HTTPS que imprime el despliegue, por ejemplo
-`https://album-2021-private.TU-SUBDOMINIO.workers.dev`.
+`https://un-dia-cualquiera-de-2021.elena-d-o-2012.workers.dev`.
 
 ## 3. Conectar la web
 
@@ -67,7 +67,7 @@ Edita [config.js](./config.js):
 
 ```js
 window.albumConfig = {
-  workerBaseUrl: "https://album-2021-private.TU-SUBDOMINIO.workers.dev",
+  workerBaseUrl: "https://un-dia-cualquiera-de-2021.elena-d-o-2012.workers.dev",
 };
 ```
 

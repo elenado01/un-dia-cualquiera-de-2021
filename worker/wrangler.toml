@@ -1,4 +1,4 @@
-name = "album-2021-private"
+name = "un-dia-cualquiera-de-2021"
 main = "index.mjs"
 compatibility_date = "2026-12-30"
 workers_dev = true
