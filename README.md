@@ -1,1 +1,152 @@
-# un-dia-cualquiera-de-2021
+# Un día cualquiera de 2021
+
+Galería de 365 fotografías con contraseña: la web está en **GitHub Pages**,
+las imágenes en **R2 privado** y un **Cloudflare Worker** verifica cada acceso.
+No hace falta comprar un dominio. La web no necesita compilación.
+
+Clonar el repositorio no da acceso a las fotos: aquí no hay imágenes, contraseñas
+ni claves de sesión. El HTML y el código de la web sí son públicos.
+
+## 1. Cerrar el acceso público a R2
+
+Antes de publicar:
+
+1. En el bucket de Cloudflare, abre **Settings**.
+2. **Desactiva Public Development URL (`r2.dev`)**.
+3. Elimina cualquier dominio público conectado al bucket y cualquier otro Worker
+   o servicio que lo exponga sin autenticación.
+4. Comprueba en una ventana privada que las antiguas URL de las fotos ya no funcionan.
+   Si usabas un dominio con caché, purga también esa caché.
+5. Conserva las fotos en la raíz del bucket, con nombres `1.jpg` a `365.jpg`.
+
+**Una contraseña en la web no protege un bucket público.** No se puede retirar
+una copia que alguien ya hubiera descargado.
+
+## 2. Configurar y desplegar el Worker
+
+Instala [Node.js LTS](https://nodejs.org/) para disponer de `node` y `npx`.
+Los siguientes comandos se ejecutan desde la raíz de este repositorio.
+
+Edita [worker/wrangler.toml](./worker/wrangler.toml):
+
+- El bucket ya está configurado como `album-2021`; cámbialo solo si usas otro.
+- `ALLOWED_ORIGIN` debe ser el origen de GitHub Pages, **sin la ruta del repositorio
+  ni barra final**. Para este repositorio: `https://elenado01.github.io`.
+- El identificador `namespace_id` del limitador debe ser único en tu cuenta si ya
+  utilizas otros limitadores; no es un secreto.
+
+```powershell
+npx wrangler login
+npx wrangler deploy --config .\worker\wrangler.toml
+npx wrangler secret put ALBUM_PASSWORD --config .\worker\wrangler.toml
+npx wrangler secret put SESSION_SECRET --config .\worker\wrangler.toml
+```
+
+Cada comando `secret put` pide el valor de forma interactiva:
+
+- **ALBUM_PASSWORD**: genera una contraseña aleatoria y única con un gestor de
+  contraseñas, de al menos 16 caracteres y como máximo 1024. Es la que compartirás
+  con las personas autorizadas.
+- **SESSION_SECRET**: otro valor aleatorio independiente de al menos 32 caracteres.
+  No lo compartas con los visitantes.
+
+**No escribas estos valores en Git, en `config.js`, en comandos con el secreto
+como argumento ni en el chat.** Se guardan como secretos de Cloudflare.
+El Worker responde con un error y no entrega fotos mientras falte su configuración.
+Los bindings `PHOTOS` (R2) y `LOGIN_LIMITER` se crean mediante la configuración.
+
+Guarda la URL HTTPS que imprime el despliegue, por ejemplo
+`https://album-2021-private.TU-SUBDOMINIO.workers.dev`.
+
+## 3. Conectar la web
+
+Edita [config.js](./config.js):
+
+```js
+window.albumConfig = {
+  workerBaseUrl: "https://album-2021-private.TU-SUBDOMINIO.workers.dev",
+};
+```
+
+Esta dirección no es secreta. Conocerla **no permite descargar imágenes sin una
+sesión válida**. No introduzcas la antigua URL pública de R2.
+
+## 4. Publicar en GitHub Pages
+
+1. Sube los archivos del repositorio, **sin fotos ni secretos**.
+2. En GitHub, abre **Settings → Pages**.
+3. Selecciona **Deploy from a branch**, la rama donde hayas subido la web y **/ (root)**.
+4. Guarda y abre la URL publicada.
+5. Introduce la contraseña para ver el álbum.
+
+Los recursos usan rutas relativas y funcionan bajo la ruta del repositorio.
+No abras `index.html` como archivo local: la autenticación necesita un origen HTTP(S).
+
+## Comprobar la protección
+
+- En una ventana privada, la web solo muestra el formulario y no pide fotos.
+- Una contraseña incorrecta no abre el álbum.
+- Abrir directamente `https://TU-WORKER.workers.dev/photos/1.jpg` no entrega la foto.
+- Las antiguas URL públicas de R2 deben seguir bloqueadas.
+- Tras iniciar sesión, se ven las fotos. **Cerrar sesión** retira las imágenes de
+  la página y cancela las descargas pendientes.
+- Recargar la página pide de nuevo la contraseña.
+
+Pruebas automatizadas del Worker, sin cuenta Cloudflare ni dependencias:
+
+```powershell
+node --test .\worker\worker.test.mjs
+```
+
+Estas pruebas usan R2 y el limitador simulados; verifica también el despliegue
+real con las comprobaciones anteriores.
+
+## Desarrollo local opcional
+
+1. Crea `worker/.dev.vars` con valores **solo de prueba** para `ALBUM_PASSWORD`,
+   `SESSION_SECRET` y `ALLOWED_ORIGIN="http://localhost:8000"`. Este archivo está
+   excluido de Git; usa las mismas longitudes mínimas que en producción.
+2. Ejecuta `npx wrangler dev --config .\worker\wrangler.toml --port 8787`.
+   Usa R2 local, no las fotos reales del bucket.
+3. Para añadir una imagen de prueba al R2 local:
+
+   ```powershell
+   npx wrangler r2 object put "album-2021/1.jpg" --file .\fotos\1.jpg --local --config .\worker\wrangler.toml
+   ```
+
+4. Temporalmente, configura `workerBaseUrl: "http://localhost:8787"`.
+5. Sirve la web en `http://localhost:8000`, por ejemplo con
+   `py -m http.server 8000 --bind 127.0.0.1` si tienes Python instalado.
+6. Restaura la URL HTTPS de producción antes de publicar.
+
+## Cómo se protegen las fotos
+
+- La contraseña se comprueba **en el Worker**, no en JavaScript público.
+- El Worker entrega una sesión aleatoria firmada con HMAC-SHA-256, válida una hora.
+  Cada lectura de R2 exige una firma válida y no caducada.
+- El navegador guarda la sesión solo en memoria, no en cookies ni en
+  `localStorage`. Envía el token en `Authorization`, nunca en la URL.
+  Esto evita depender de cookies de terceros entre GitHub Pages y Cloudflare.
+- Las fotos se descargan con `fetch` autenticado y se muestran mediante URL
+  `blob:` temporales. Se cargan al acercarse a la zona visible, con un máximo
+  de cuatro descargas de miniaturas simultáneas.
+- Las respuestas llevan `Cache-Control: private, no-store`. No añadas reglas
+  de caché que se salten la autenticación.
+- CORS permite el origen configurado, pero **CORS no es la protección**:
+  la verificación de la sesión lo es.
+- El inicio de sesión tiene un límite de cinco intentos por minuto e IP. El
+  limitador de Cloudflare es aproximado y por ubicación; no impide todos los
+  ataques distribuidos. Usa una contraseña realmente aleatoria y larga.
+- Cerrar sesión borra el acceso en ese navegador. Un token previamente copiado
+  sigue siendo válido hasta caducar; para invalidar todas las sesiones, cambia
+  `ALBUM_PASSWORD` o `SESSION_SECRET` con `wrangler secret put`.
+- Cualquiera que conozca la contraseña puede descargar y compartir las fotos.
+  No hay cuentas individuales ni forma de impedir que un visitante autorizado
+  conserve copias.
+- [fotos/](./fotos/), archivos de secretos locales y cachés de desarrollo están
+  excluidos mediante [.gitignore](./.gitignore). Esto no borra archivos que ya
+  estuvieran en el historial de Git.
+
+La contraseña no cifra las fotos en el navegador: controla quién puede obtenerlas
+del servidor. `noindex` solo pide a los buscadores que no indexen la web, no sustituye
+esta protección.

@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Un día cualquiera de 2021. Un álbum de 365 recuerdos en fotografías.">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="theme-color" content="#f4f2eb">
+    <title>Un día cualquiera de 2021</title>
+    <link rel="stylesheet" href="./styles.css">
+    <script src="./config.js" defer></script>
+    <script src="./app.js" defer></script>
+  </head>
+  <body>
+    <header class="page-header">
+      <a class="wordmark" href="./" aria-label="Inicio del álbum">Un día cualquiera<span>Archivo personal / 2021</span></a>
+      <span class="edition">365 fotografías · Un año</span>
+    </header>
+
+    <main id="main">
+      <section id="login-panel" class="login-panel" aria-labelledby="login-title">
+        <p class="eyebrow">Un álbum para compartir entre nosotros</p>
+        <h1 id="login-title">Los recuerdos,<br>en <em>privado.</em></h1>
+        <p>Introduce la contraseña para abrir el álbum de 2021.</p>
+        <div id="configuration-notice" class="notice" role="status" hidden>
+          <h2>El álbum está casi listo</h2>
+          <p id="configuration-message"></p>
+        </div>
+        <form id="login-form" hidden>
+          <label for="album-password">Contraseña del álbum</label>
+          <div class="login-controls">
+            <input id="album-password" name="password" type="password" autocomplete="current-password" required maxlength="1024" aria-describedby="login-status">
+            <button id="login-button" class="primary-button" type="submit">Abrir el álbum</button>
+          </div>
+        </form>
+        <p id="login-status" role="status" aria-live="polite"></p>
+        <noscript><p class="notice">Activa JavaScript para iniciar sesión y ver las fotografías.</p></noscript>
+      </section>
+
+      <div id="album-content" hidden>
+      <section class="intro" aria-labelledby="title">
+        <p class="eyebrow">Los días pasan. Los recuerdos se quedan.</p>
+        <h1 id="title">Un día cualquiera<br>de <em>2021.</em></h1>
+        <div class="intro-bottom">
+          <p>Pequeños momentos de un año entero.<br>Para volver a ellos, sin prisa.</p>
+          <a class="gallery-link" href="#album">Explorar el álbum <span aria-hidden="true">↓</span></a>
+        </div>
+      </section>
+
+      <section class="album" id="album" aria-labelledby="album-title">
+        <div class="section-heading">
+          <h2 id="album-title">El año, en imágenes</h2>
+          <button id="logout-button" class="logout-button" type="button">Cerrar sesión</button>
+          <span>001 — 365</span>
+        </div>
+        <ul class="photo-grid" id="photo-grid" aria-label="Fotografías de 2021"></ul>
+      </section>
+      </div>
+    </main>
+
+    <footer class="page-footer">
+      <span>Un día cualquiera de 2021</span>
+      <a href="#main">Volver al principio ↑</a>
+    </footer>
+
+    <dialog id="viewer" aria-labelledby="viewer-title">
+      <div class="viewer-header">
+        <h2 id="viewer-title">Fotografía</h2>
+        <button id="close-viewer" class="viewer-button" type="button" autofocus>Cerrar <span aria-hidden="true">×</span></button>
+      </div>
+      <div class="viewer-image-area">
+        <img id="viewer-image" alt="" hidden>
+        <p id="viewer-status" role="status"></p>
+      </div>
+      <div class="viewer-footer">
+        <button id="previous-photo" class="viewer-button" type="button" aria-label="Fotografía anterior">← Anterior</button>
+        <span id="viewer-counter"></span>
+        <button id="next-photo" class="viewer-button" type="button" aria-label="Fotografía siguiente">Siguiente →</button>
+      </div>
+    </dialog>
+  </body>
+</html>
