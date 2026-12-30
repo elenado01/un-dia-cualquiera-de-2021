@@ -77,6 +77,29 @@ test("login, private image delivery and missing images", async () => {
   assert.deepEqual(reads, ["365.jpg", "2.jpg"]);
 });
 
+test("nonempty short passwords and session secrets allow authenticated access", async () => {
+  const { request, login, env } = fixture();
+  env.ALBUM_PASSWORD = "a";
+  env.SESSION_SECRET = "b";
+  assert.equal((await request("/session", { method: "POST", body: { password: "wrong" } })).status, 401);
+  assert.equal((await request("/photos/1.jpg")).status, 401);
+  const { token } = await login();
+  assert.equal((await request("/photos/1.jpg", { token })).status, 200);
+});
+
+test("empty passwords or session secrets still fail closed", async t => {
+  const logs = [];
+  t.mock.method(console, "error", (...args) => logs.push(args));
+  for (const secret of ["ALBUM_PASSWORD", "SESSION_SECRET"]) {
+    const { request, env, reads } = fixture();
+    env[secret] = "";
+    assert.equal((await request("/session", { method: "POST", body: { password: "a" } })).status, 503);
+    assert.equal((await request("/photos/1.jpg")).status, 503);
+    assert.deepEqual(reads, []);
+  }
+  assert.equal(logs.length, 4);
+});
+
 test("expired sessions and rotated secrets cannot read R2", async t => {
   const { request, login, reads, env } = fixture();
   const { token, expiresAt } = await login();

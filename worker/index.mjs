@@ -9,8 +9,8 @@ function json(data, status, headers) {
 }
 
 function configured(env) {
-  if (typeof env.ALBUM_PASSWORD !== "string" || env.ALBUM_PASSWORD.length < 16 || env.ALBUM_PASSWORD.length > 1024 ||
-      typeof env.SESSION_SECRET !== "string" || env.SESSION_SECRET.length < 32 ||
+  if (typeof env.ALBUM_PASSWORD !== "string" || !env.ALBUM_PASSWORD.length || env.ALBUM_PASSWORD.length > 1024 ||
+      typeof env.SESSION_SECRET !== "string" || !env.SESSION_SECRET.length ||
       !env.PHOTOS || !env.LOGIN_LIMITER || typeof env.ALLOWED_ORIGIN !== "string") {
     return false;
   }

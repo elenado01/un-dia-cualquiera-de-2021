@@ -44,11 +44,14 @@ npx wrangler secret put SESSION_SECRET --config .\worker\wrangler.toml
 
 Cada comando `secret put` pide el valor de forma interactiva:
 
-- **ALBUM_PASSWORD**: genera una contraseña aleatoria y única con un gestor de
-  contraseñas, de al menos 16 caracteres y como máximo 1024. Es la que compartirás
-  con las personas autorizadas.
-- **SESSION_SECRET**: otro valor aleatorio independiente de al menos 32 caracteres.
+- **ALBUM_PASSWORD**: contraseña no vacía, de como máximo 1024 caracteres.
+  Es la que compartirás con las personas autorizadas.
+- **SESSION_SECRET**: otro valor no vacío e independiente.
   No lo compartas con los visitantes.
+
+No se exigen los mínimos de 16 y 32 caracteres. Por seguridad, sigue siendo
+recomendable generar valores largos y aleatorios con un gestor de contraseñas,
+especialmente para `SESSION_SECRET`.
 
 **No escribas estos valores en Git, en `config.js`, en comandos con el secreto
 como argumento ni en el chat.** Se guardan como secretos de Cloudflare.
@@ -105,7 +108,7 @@ real con las comprobaciones anteriores.
 
 1. Crea `worker/.dev.vars` con valores **solo de prueba** para `ALBUM_PASSWORD`,
    `SESSION_SECRET` y `ALLOWED_ORIGIN="http://localhost:8000"`. Este archivo está
-   excluido de Git; usa las mismas longitudes mínimas que en producción.
+   excluido de Git; ambos secretos deben tener valores no vacíos.
 2. Ejecuta `npx wrangler dev --config .\worker\wrangler.toml --port 8787`.
    Usa R2 local, no las fotos reales del bucket.
 3. Para añadir una imagen de prueba al R2 local:
