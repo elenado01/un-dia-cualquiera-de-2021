@@ -76,11 +76,20 @@ sesión válida**. No introduzcas la antigua URL pública de R2.
 
 ## 4. Publicar en GitHub Pages
 
-1. Sube los archivos del repositorio, **sin fotos ni secretos**.
-2. En GitHub, abre **Settings → Pages**.
-3. Selecciona **Deploy from a branch**, la rama donde hayas subido la web y **/ (root)**.
-4. Guarda y abre la URL publicada.
-5. Introduce la contraseña para ver el álbum.
+1. En GitHub, abre **Settings → Pages** y selecciona **GitHub Actions** en **Source**.
+2. Si Actions está desactivado, habilítalo en **Settings → Actions → General**.
+   Deben estar permitidas las acciones oficiales de `actions`.
+3. Haz commit y push de los archivos a `main`, **sin fotos ni secretos**.
+4. En **Actions → Publish GitHub Pages**, espera a que el despliegue termine.
+   También puedes iniciarlo mediante **Run workflow**, seleccionando `main`.
+5. Abre `https://elenado01.github.io/un-dia-cualquiera-de-2021/` e introduce
+   la contraseña para ver el álbum.
+
+El workflow [.github/workflows/pages.yml](./.github/workflows/pages.yml) se ejecuta
+con cada push a `main` y publica únicamente `index.html`, `styles.css`, `app.js`
+y `config.js`. No publica las fotos, el código del Worker ni archivos de secretos.
+No necesita Node.js en tu ordenador ni secretos de Cloudflare en GitHub Actions.
+El despliegue del Worker en Cloudflare es independiente.
 
 Los recursos usan rutas relativas y funcionan bajo la ruta del repositorio.
 No abras `index.html` como archivo local: la autenticación necesita un origen HTTP(S).
