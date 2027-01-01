@@ -3,6 +3,16 @@
 
   const photoCount = 365;
   const grid = document.getElementById("photo-grid");
+  const calendar = document.getElementById("calendar");
+  const calendarViewButton = document.getElementById("calendar-view-button");
+  const listViewButton = document.getElementById("list-view-button");
+  const dateFormatter = new Intl.DateTimeFormat("es-ES", {
+    day: "numeric", month: "long", year: "numeric", timeZone: "UTC",
+  });
+  const monthFormatter = new Intl.DateTimeFormat("es-ES", { month: "long", timeZone: "UTC" });
+  const dayMonthFormatter = new Intl.DateTimeFormat("es-ES", {
+    day: "numeric", month: "long", timeZone: "UTC",
+  });
   const loginPanel = document.getElementById("login-panel");
   const loginForm = document.getElementById("login-form");
   const loginStatus = document.getElementById("login-status");
@@ -18,6 +28,10 @@
   const nextButton = document.getElementById("next-photo");
   let currentPhoto = 1;
   let activeSession = null;
+
+  loginPanel.addEventListener("cancel", event => event.preventDefault());
+  loginPanel.close();
+  loginPanel.showModal();
 
   function showConfigurationError(message) {
     document.getElementById("configuration-message").textContent = message;
@@ -51,6 +65,7 @@
     return;
   }
   loginForm.hidden = false;
+  passwordInput.focus();
 
   function lockAlbum(message = "") {
     const session = activeSession;
@@ -70,8 +85,9 @@
     commentsStatus.textContent = "";
     commentsStatus.hidden = true;
     grid.replaceChildren();
+    calendar.replaceChildren();
     albumContent.hidden = true;
-    loginPanel.hidden = false;
+    loginPanel.showModal();
     loginForm.reset();
     loginStatus.textContent = message;
     passwordInput.focus();
@@ -122,6 +138,86 @@
       return "No se ha podido conectar. Comprueba la conexión y la configuración del Worker.";
     }
     return error.message;
+  }
+
+  function photoDate(number) {
+    return new Date(Date.UTC(2021, 0, number));
+  }
+
+  function setView(mode) {
+    const showCalendar = mode === "calendar";
+    calendar.hidden = !showCalendar;
+    grid.hidden = showCalendar;
+    calendarViewButton.setAttribute("aria-pressed", String(showCalendar));
+    listViewButton.setAttribute("aria-pressed", String(!showCalendar));
+    document.getElementById("view-description").textContent = showCalendar
+      ? "Elige un día para ver su foto."
+      : "Del 001 al 365. Elige una foto para ampliarla.";
+  }
+
+  calendarViewButton.addEventListener("click", () => setView("calendar"));
+  listViewButton.addEventListener("click", () => setView("list"));
+
+  function openPhoto(number) {
+    if (!activeSession) return;
+    viewer.showModal();
+    showPhoto(number);
+  }
+
+  function buildCalendar() {
+    const weekdays = [
+      ["L", "Lunes"], ["M", "Martes"], ["X", "Miércoles"], ["J", "Jueves"],
+      ["V", "Viernes"], ["S", "Sábado"], ["D", "Domingo"],
+    ];
+    const fragment = document.createDocumentFragment();
+    let number = 1;
+    for (let month = 0; month < 12; month++) {
+      const section = document.createElement("section");
+      section.className = "calendar-month";
+      const heading = document.createElement("h2");
+      heading.id = `month-${month + 1}`;
+      heading.textContent = monthFormatter.format(new Date(Date.UTC(2021, month, 1)));
+      section.setAttribute("aria-labelledby", heading.id);
+      const monthNumber = document.createElement("span");
+      monthNumber.className = "month-number";
+      monthNumber.textContent = String(month + 1).padStart(2, "0");
+      monthNumber.setAttribute("aria-hidden", "true");
+      heading.append(monthNumber);
+      const week = document.createElement("div");
+      week.className = "calendar-weekdays";
+      week.setAttribute("aria-hidden", "true");
+      for (const [short, full] of weekdays) {
+        const label = document.createElement("abbr");
+        label.textContent = short;
+        label.title = full;
+        week.append(label);
+      }
+      const days = document.createElement("ol");
+      days.className = "calendar-days";
+      const daysInMonth = new Date(Date.UTC(2021, month + 1, 0)).getUTCDate();
+      for (let day = 1; day <= daysInMonth; day++) {
+        const photoNumber = number++;
+        const date = photoDate(photoNumber);
+        const item = document.createElement("li");
+        if (day === 1) item.style.gridColumnStart = (date.getUTCDay() + 6) % 7 + 1;
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "calendar-day";
+        if (date.getUTCDay() === 0 || date.getUTCDay() === 6) button.classList.add("weekend");
+        button.setAttribute("aria-label", `${dateFormatter.format(date)}. Fotografía ${photoNumber}`);
+        button.setAttribute("aria-haspopup", "dialog");
+        const time = document.createElement("time");
+        time.dateTime = date.toISOString().slice(0, 10);
+        time.textContent = String(day);
+        button.append(time);
+        button.addEventListener("click", () => openPhoto(photoNumber));
+        item.append(button);
+        days.append(item);
+      }
+      section.append(heading, week, days);
+      fragment.append(section);
+    }
+    calendar.append(fragment);
   }
 
   function showComment(session) {
@@ -204,6 +300,7 @@
     currentPhoto = number;
     showComment(session);
     document.getElementById("viewer-title").textContent = `Fotografía ${number}`;
+    document.getElementById("viewer-date").textContent = dateFormatter.format(photoDate(number));
     document.getElementById("viewer-counter").textContent = `${number} / ${photoCount}`;
     previousButton.disabled = number === 1;
     nextButton.disabled = number === photoCount;
@@ -269,11 +366,12 @@
 
     const fragment = document.createDocumentFragment();
     for (let number = 1; number <= photoCount; number++) {
+      const date = photoDate(number);
       const item = document.createElement("li");
       const button = document.createElement("button");
       button.type = "button";
       button.className = "photo-card";
-      button.setAttribute("aria-label", `Ver fotografía ${number}`);
+      button.setAttribute("aria-label", `Ver fotografía ${number}, ${dateFormatter.format(date)}`);
       button.setAttribute("aria-haspopup", "dialog");
       const frame = document.createElement("span");
       frame.className = "photo-frame";
@@ -300,15 +398,12 @@
       caption.className = "photo-caption";
       const label = document.createElement("span");
       label.textContent = `Foto ${String(number).padStart(3, "0")}`;
-      const year = document.createElement("span");
-      year.textContent = "2021";
-      caption.append(label, year);
+      const dateLabel = document.createElement("time");
+      dateLabel.dateTime = date.toISOString().slice(0, 10);
+      dateLabel.textContent = dayMonthFormatter.format(date);
+      caption.append(label, dateLabel);
       button.append(frame, caption);
-      button.addEventListener("click", () => {
-        if (!activeSession) return;
-        viewer.showModal();
-        showPhoto(number);
-      });
+      button.addEventListener("click", () => openPhoto(number));
       item.append(button);
       fragment.append(item);
       jobs.set(item, { number, image, status });
@@ -354,13 +449,15 @@
       };
       activeSession = session;
       buildGallery(session);
-      loginPanel.hidden = true;
+      buildCalendar();
+      setView("calendar");
+      loginPanel.close();
       albumContent.hidden = false;
       session.timer = setTimeout(() => {
         if (activeSession === session) lockAlbum("Tu sesión ha caducado. Introduce de nuevo la contraseña.");
       }, session.expiresAt - Date.now());
       loadComments(session);
-      document.getElementById("logout-button").focus({ preventScroll: true });
+      calendarViewButton.focus({ preventScroll: true });
     } catch (error) {
       loginStatus.textContent = imageError(error);
       passwordInput.focus();

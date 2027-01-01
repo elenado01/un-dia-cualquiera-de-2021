@@ -94,6 +94,22 @@ El despliegue del Worker en Cloudflare es independiente.
 Los recursos usan rutas relativas y funcionan bajo la ruta del repositorio.
 No abras `index.html` como archivo local: la autenticación necesita un origen HTTP(S).
 
+## Vistas del álbum
+
+Al abrir la web solo aparece un cuadro con **Introduce contraseña**, sobre un
+fondo vacío. El contenido permanece oculto hasta que la contraseña es correcta.
+
+- **Calendario** (vista inicial): los doce meses de 2021, con las semanas de
+  lunes a domingo. Cada día abre su fotografía: el 1 de enero es la foto 1,
+  el 1 de febrero la 32 y el 31 de diciembre la 365. Las fechas se calculan en
+  UTC para que no cambien según la zona horaria del visitante.
+- **Lista**: la cuadrícula de fotos numeradas del 001 al 365, con el día y mes
+  bajo cada foto y sus comentarios.
+- Ambas vistas comparten el visor, con la fecha, el comentario cuando lo haya
+  y los controles anterior/siguiente. También se puede navegar con las flechas
+  del teclado y cerrar el visor con Escape.
+- **Cerrar sesión** vacía ambas vistas y vuelve al cuadro de contraseña.
+
 ## Comentarios de las fotos
 
 Edita [comments.csv](./comments.csv) en el repositorio. La cabecera es `day;comment`:
