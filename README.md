@@ -86,13 +86,30 @@ sesión válida**. No introduzcas la antigua URL pública de R2.
    la contraseña para ver el álbum.
 
 El workflow [.github/workflows/pages.yml](./.github/workflows/pages.yml) se ejecuta
-con cada push a `main` y publica únicamente `index.html`, `styles.css`, `app.js`
-y `config.js`. No publica las fotos, el código del Worker ni archivos de secretos.
+con cada push a `main` y publica únicamente `index.html`, `styles.css`, `app.js`,
+`config.js` y `comments.csv`. No publica las fotos, el código del Worker ni archivos de secretos.
 No necesita Node.js en tu ordenador ni secretos de Cloudflare en GitHub Actions.
 El despliegue del Worker en Cloudflare es independiente.
 
 Los recursos usan rutas relativas y funcionan bajo la ruta del repositorio.
 No abras `index.html` como archivo local: la autenticación necesita un origen HTTP(S).
+
+## Comentarios de las fotos
+
+Edita [comments.csv](./comments.csv) en el repositorio. La cabecera es `day;comment`:
+el día `1` corresponde a `1.jpg`, y así hasta el `365`. Usa una fila por día;
+los días sin comentario o con texto vacío no muestran ninguna leyenda.
+Si un comentario contiene punto y coma, saltos de línea o comillas, encierra
+el campo entre comillas dobles y duplica las comillas interiores.
+
+La web carga este archivo después de iniciar sesión y muestra cada comentario
+debajo de su foto y al ampliarla. Al cerrar sesión se retiran los comentarios.
+Si el CSV no se puede cargar o no es válido, aparece un aviso y las fotos
+siguen disponibles.
+
+**Los comentarios son públicos en el repositorio y en GitHub Pages**: ocultarlos
+en la pantalla de acceso no protege el CSV. No incluyas información privada.
+No hace falta modificar ni desplegar el Worker para actualizar los comentarios.
 
 ## Comprobar la protección
 

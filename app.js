@@ -12,6 +12,8 @@
   const viewer = document.getElementById("viewer");
   const viewerImage = document.getElementById("viewer-image");
   const viewerStatus = document.getElementById("viewer-status");
+  const viewerComment = document.getElementById("viewer-comment");
+  const commentsStatus = document.getElementById("comments-status");
   const previousButton = document.getElementById("previous-photo");
   const nextButton = document.getElementById("next-photo");
   let currentPhoto = 1;
@@ -63,6 +65,10 @@
     viewer.close();
     viewerImage.removeAttribute("src");
     viewerImage.hidden = true;
+    viewerComment.textContent = "";
+    viewerComment.hidden = true;
+    commentsStatus.textContent = "";
+    commentsStatus.hidden = true;
     grid.replaceChildren();
     albumContent.hidden = true;
     loginPanel.hidden = false;
@@ -118,10 +124,85 @@
     return error.message;
   }
 
+  function showComment(session) {
+    const comment = session.comments[currentPhoto] || "";
+    viewerComment.textContent = comment;
+    viewerComment.hidden = !comment;
+  }
+
+  function parseComments(csv) {
+    const rows = [];
+    let row = [];
+    const field = /(?:"((?:[^"]|"")*)"|([^";\r\n]*))(;|\r\n|\n|\r|$)/gy;
+    csv = csv.replace(/^\uFEFF/, "");
+    while (true) {
+      const match = field.exec(csv);
+      if (!match) throw new Error("El formato de comments.csv no es válido.");
+      row.push(match[1] === undefined ? match[2] : match[1].replace(/""/g, '"'));
+      if (match[3] !== ";") {
+        if (row.some(value => value.trim())) rows.push(row);
+        row = [];
+      }
+      if (match[3] === "") break;
+    }
+    if (rows[0]?.length !== 2 || rows[0][0] !== "day" || rows[0][1] !== "comment") {
+      throw new Error("comments.csv debe tener la cabecera day;comment.");
+    }
+    const comments = {};
+    const days = new Set();
+    for (const [index, values] of rows.slice(1).entries()) {
+      const [day, comment] = values;
+      if (values.length !== 2 || !/^[1-9][0-9]{0,2}$/.test(day) ||
+          Number(day) > photoCount || days.has(day)) {
+        throw new Error(`La fila ${index + 2} de comments.csv no es válida: usa días únicos del 1 al ${photoCount}.`);
+      }
+      days.add(day);
+      if (comment.trim()) comments[day] = comment;
+    }
+    return comments;
+  }
+
+  async function loadComments(session) {
+    commentsStatus.textContent = "Cargando comentarios…";
+    commentsStatus.hidden = false;
+    try {
+      const response = await fetch("./comments.csv", {
+        credentials: "omit",
+        cache: "no-store",
+        redirect: "error",
+        signal: AbortSignal.any([session.controller.signal, AbortSignal.timeout(15000)]),
+      });
+      if (activeSession !== session) return;
+      if (!response.ok) {
+        throw new Error("No se ha podido cargar comments.csv. Comprueba que esté publicado junto a la web.");
+      }
+      const comments = parseComments(await response.text());
+      if (activeSession !== session) return;
+      session.comments = comments;
+      for (const [day, comment] of Object.entries(comments)) {
+        const caption = document.createElement("p");
+        caption.className = "photo-comment";
+        caption.id = `photo-comment-${day}`;
+        caption.textContent = comment;
+        const item = grid.children[Number(day) - 1];
+        item.firstElementChild.setAttribute("aria-describedby", caption.id);
+        item.append(caption);
+      }
+      if (viewer.open) showComment(session);
+      commentsStatus.textContent = "";
+      commentsStatus.hidden = true;
+    } catch (error) {
+      if (activeSession === session) {
+        commentsStatus.textContent = `Comentarios no disponibles. ${imageError(error)} Cierra sesión y vuelve a entrar para reintentar.`;
+      }
+    }
+  }
+
   async function showPhoto(number) {
     const session = activeSession;
     if (!session) return;
     currentPhoto = number;
+    showComment(session);
     document.getElementById("viewer-title").textContent = `Fotografía ${number}`;
     document.getElementById("viewer-counter").textContent = `${number} / ${photoCount}`;
     previousButton.disabled = number === 1;
@@ -269,7 +350,7 @@
       const session = {
         token: data.token, expiresAt: data.expiresAt,
         controller: new AbortController(), urls: new Map(), pending: new Map(),
-        queue: [], loading: 0, observer: null, timer: null,
+        queue: [], loading: 0, observer: null, timer: null, comments: {},
       };
       activeSession = session;
       buildGallery(session);
@@ -278,6 +359,7 @@
       session.timer = setTimeout(() => {
         if (activeSession === session) lockAlbum("Tu sesión ha caducado. Introduce de nuevo la contraseña.");
       }, session.expiresAt - Date.now());
+      loadComments(session);
       document.getElementById("logout-button").focus({ preventScroll: true });
     } catch (error) {
       loginStatus.textContent = imageError(error);
